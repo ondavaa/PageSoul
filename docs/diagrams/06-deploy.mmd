@@ -1,0 +1,14 @@
+flowchart LR
+ subgraph Устройство
+ W[Веб-браузер] --- I[(IndexedDB)]
+ M[iOS или Android] --- S[(SQLite)]
+ end
+ H[Статика dist на локальном HTTP] --> W
+ W & M -->|HTTPS| O[Open Library]
+ W & M -->|HTTPS| A
+ subgraph Supabase
+ A[API и Auth] --> D[(PostgreSQL)]
+ A --> F[Edge Runtime]
+ F --> D
+ end
+ F -->|HTTPS| C[Anthropic API]

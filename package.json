@@ -44,7 +44,9 @@
     "e2e": "node tests/browser.mjs",
     "format": "prettier --write 'lib/**/*.{ts,js}' 'screens/*.js' 'src/**/*.js' 'tests/*.mjs' 'scripts/*.mjs' App.js ui.js",
     "preview": "node scripts/serve.mjs",
-    "experiment": "node scripts/experiment.mjs"
+    "experiment": "node scripts/experiment.mjs",
+    "edge": "deno test --node-modules-dir=manual --allow-env supabase/functions/analyze/index_test.ts",
+    "diagrams": "node scripts/diagrams.mjs"
   },
   "private": true,
   "devDependencies": {

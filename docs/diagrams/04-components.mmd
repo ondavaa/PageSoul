@@ -1,0 +1,18 @@
+flowchart TB
+ subgraph Клиент
+ App[App и Expo Router] --> Auth[Вход и онбординг]
+ App --> UI[Экраны и ui.js]
+ UI --> M[math.ts и d3-force]
+ UI --> R[recommend.js и ranking.ts]
+ UI --> S[store.js]
+ S --> Cache[(IndexedDB или SQLite)]
+ S --> Local[Учебные данные и тестовый анализ]
+ end
+ UI --> O[Open Library]
+ Auth --> A[Supabase Auth]
+ S --> E[Edge Functions]
+ E --> A
+ E --> AI[Claude или тестовый провайдер]
+ S --> API[PostgREST и RPC]
+ API --> DB[(PostgreSQL с RLS)]
+ E --> DB

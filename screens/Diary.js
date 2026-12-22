@@ -1,26 +1,24 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { View, Pressable } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
 import { Plus } from 'lucide-react-native';
 import { Btn, C, Card, Chips, Field, Row, Sheet, T, Sub } from '../ui';
 import { useData } from '../lib/store';
-import storage from '../lib/cache';
+import { loadDraft, writeDraft } from '../lib/drafts';
 import { canonFor } from './Library';
 import { metrics, norm } from '../lib/math';
 function Editor({ initial, close }) {
   const { uid, books, profile, mutate, run, busy, error, local, analyze } = useData();
-  const key = 'draft:' + uid;
+  const id = initial?.id;
   const [form, set] = useState(null),
     [warning, warn] = useState(''),
     [confirm, ask] = useState(false);
-  const queue = useRef(Promise.resolve());
+
   useEffect(() => {
     let active = true;
-    storage
-      .getItem(key)
-      .then((raw) => {
-        const draft = raw ? JSON.parse(raw) : null;
+    loadDraft(uid, id)
+      .then((draft) => {
         if (!active) return;
         if (draft && draft.id === initial?.id) {
           set(draft);
@@ -43,17 +41,14 @@ function Editor({ initial, close }) {
     return () => {
       active = false;
     };
-  }, [key, initial, books]);
+  }, [uid, id, initial, books]);
   function update(patch) {
     const data = { ...form, ...patch };
     set(data);
-    queue.current = queue.current
-      .then(() => storage.setItem(key, JSON.stringify(data)))
-      .catch(() => warn('Черновик не сохранён.'));
+    writeDraft(uid, id, data).catch(() => warn('Черновик не сохранён.'));
   }
   async function discard() {
-    await queue.current;
-    await storage.removeItem(key);
+    await writeDraft(uid, id, null);
     close();
   }
   async function save() {

@@ -1,0 +1,24 @@
+sequenceDiagram
+ actor U as Читатель
+ participant App as Дневник
+ participant Cache as Кеш
+ participant DB as PostgreSQL
+ participant E as analyze
+ participant AI as Провайдер
+ U->>App: Ввод мысли
+ App->>Cache: Черновик для текущего аккаунта
+ U->>App: Сохранить
+ App->>DB: save_note с идентификатором формы
+ DB-->>App: Идентификатор записи
+ App->>Cache: Обновить снимок и убрать черновик
+ App->>E: JWT и идентификатор записи
+ E->>DB: Проверить владельца и резервировать квоту
+ alt Есть квота
+ E->>AI: Текст и схема ответа
+ AI-->>E: Краткий вывод и темы
+ E->>DB: store_analysis с проверкой версии
+ E-->>App: Результат
+ else Отказ или лимит
+ E-->>App: Статус ошибки
+ App-->>U: Запись доступна для повторного анализа
+ end

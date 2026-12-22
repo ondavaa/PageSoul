@@ -81,6 +81,11 @@ test('БД · чистые миграции, изоляция, согласие,
   await login(a);
   await count('canon_metrics', 1);
   await count('insight_themes', 2);
+  const stats = (await db.query('select * from reading_metrics where insight_id=1')).rows[0];
+  assert.equal(Number(stats.originality), 0);
+  assert.equal(Number(stats.coverage), 100);
+  await db.exec("select rate_suggestion('Книга',true,'{1,1,1,1,1}','{1,2,3,4,5,6}',1)");
+  await count('recommendation_feedback', 1);
   await db.exec('update profiles set social=false');
   await login(b);
   await count('themes', 0);

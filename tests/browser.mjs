@@ -1,5 +1,5 @@
 import { chromium } from 'playwright';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const browser = await chromium.launch(process.env.PW_BUNDLED ? {} : { channel: 'chrome' });
 const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -33,6 +33,9 @@ try {
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await p.screenshot({ path: 'artifacts/map-' + width + '.png' });
   }
+  await click('Фильтры');
+  await click('30 дней');
+  await click('Фильтры');
   await field('Инсайт 1').click();
   await see('Выбранный инсайт');
   await click('Увеличить');
@@ -90,9 +93,29 @@ try {
   await see('Настройки сохранены.');
   const download = p.waitForEvent('download');
   await click('Экспорт данных');
-  assert.equal((await download).suggestedFilename(), 'PageSoul.json');
+  const downloaded = await download;
+  assert.equal(downloaded.suggestedFilename(), 'PageSoul.json');
+  const data = JSON.parse(await readFile(await downloaded.path(), 'utf8'));
+  assert.equal(data.feedback.length, 1);
+  assert.equal(data.profile.weights.length, 6);
+  assert.equal(data.books.length, 5);
+  assert.equal(data.insights.length, 12);
+  await p.setViewportSize({ width: 390, height: 844 });
+  await click('Меню');
+  await click('Библиотека');
+  await click('Дюна');
+  await see('Версия ИИ · Тестовый режим');
+  await click('Закрыть');
+  await click('Меню');
+  await click('Профиль');
   await click('Выйти');
   await see('Открыть демо');
+  await click('Открыть демо');
+  await see('Карта мыслей');
+  await click('Меню');
+  await click('Профиль');
+  await see('Сохранить профиль');
+  assert.equal(await field('Любимые авторы').inputValue(), '');
   assert.deepEqual(errors, []);
   console.log('E2E · успешно');
 } catch (e) {

@@ -1,0 +1,39 @@
+erDiagram
+ USERS ||--o| PROFILES : "профиль"
+ USERS ||--o{ BOOKS : "владеет"
+ USERS ||--o{ INSIGHTS : "пишет"
+ BOOKS o|--o{ INSIGHTS : "контекст"
+ USERS ||--o{ READING_DAYS : "отмечает"
+ USERS ||--o{ AI_USAGE : "расходует"
+ USERS ||--o{ RECOMMENDATION_FEEDBACK : "оценивает"
+ USERS ||--o| PRO_INTEREST : "заявка"
+ USERS ||--o{ REPORTS : "подаёт"
+ INSIGHTS o|--o{ REPORTS : "объект"
+ BOOK_CANON o|--o{ REPORTS : "объект"
+ INSIGHTS ||--o{ INSIGHT_THEMES : "темы"
+ THEMES ||--o{ INSIGHT_THEMES : "метки"
+ BOOK_CANON ||--o{ CANON_THEMES : "темы"
+ THEMES ||--o{ CANON_THEMES : "метки"
+ WAITLIST { text email PK }
+ USERS { uuid id PK }
+ PROFILES { uuid user_id PK,FK
+ boolean social }
+ BOOKS { bigint id PK
+ uuid user_id FK
+ text title }
+ INSIGHTS { bigint id PK
+ bigint book_id FK
+ uuid user_id FK
+ boolean shared }
+ BOOK_CANON { bigint id PK
+ text title
+ text author
+ text model }
+ THEMES { bigint id PK
+ text name UK }
+ INSIGHT_THEMES { bigint insight_id PK,FK
+ bigint theme_id PK,FK
+ real weight }
+ CANON_THEMES { bigint canon_id PK,FK
+ bigint theme_id PK,FK
+ real weight }

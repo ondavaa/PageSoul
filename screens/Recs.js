@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { router } from 'expo-router';
 import { useData } from '../lib/store';
 import { recommend } from '../lib/recommend';
-import { train } from '../lib/ranking';
+
 import { Btn, Card, Row, T, Sub } from '../ui';
 export default function Recs() {
   const { books, profile, feedback, insights, mutate, run, busy } = useData();
@@ -11,7 +11,6 @@ export default function Recs() {
   async function vote(book, liked) {
     const item = { title: book.title, liked, features: book.features };
     await mutate('feedback', null, item);
-    if (profile) await mutate('profile', profile, { weights: train([...feedback, item]) });
   }
   return (
     <>
