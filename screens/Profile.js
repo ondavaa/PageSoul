@@ -1,56 +1,157 @@
 import { useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
-import { supabase } from '../lib/supabase';
-import { notify } from '../lib/notify';
-import { Btn, C, Chips, Multi, s } from '../ui';
+import { Platform, Share } from 'react-native';
+import { useData, unwrap } from '../lib/store';
+import { supabase as db } from '../lib/supabase';
 import { GENRES } from '../lib/logic';
-
+import { Btn, Card, Field, Multi, Chips, T, Sub } from '../ui';
 const HOURS = [null, 8, 12, 20, 22];
-
-// ФТ.02: профиль читателя (фильтр для подбора), ФТ.10: время напоминания
-export default function Profile({ uid, profile, reloadProfile, anon }) {
-  const [genres, setGenres] = useState(profile?.genres ?? []);
-  const [authors, setAuthors] = useState(profile?.authors ?? '');
-  const [excluded, setExcluded] = useState(profile?.excluded ?? '');
-  const [hour, setHour] = useState(Math.max(0, HOURS.indexOf(profile?.remind_hour ?? null)));
-
-  const toggle = (i) => setGenres((g) => (g.includes(i) ? g.filter((x) => x !== i) : [...g, i]));
-
+async function reminders(hour) {
+  if (Platform.OS === 'web') return;
+  const api = await import('expo-notifications');
+  if (hour !== null && !(await api.requestPermissionsAsync()).granted)
+    throw { userMessage: 'Разрешите уведомления в настройках устройства.' };
+  await api.cancelAllScheduledNotificationsAsync();
+  if (hour !== null)
+    await api.scheduleNotificationAsync({
+      content: { title: 'PageSoul', body: 'Время прочитать несколько страниц и записать мысль.' },
+      trigger: { type: api.SchedulableTriggerInputTypes.DAILY, hour, minute: 0 },
+    });
+}
+export default function Profile() {
+  const { uid, user, local, profile, books, insights, days, feedback, canon, mutate, leave, busy, run } =
+    useData();
+  const [p, set] = useState({
+      genres: [],
+      authors: '',
+      excluded: '',
+      alias: '',
+      social: false,
+      remind_hour: null,
+      ...profile,
+    }),
+    [confirm, type] = useState(''),
+    [message, say] = useState('');
+  const update = (patch) => {
+    set({ ...p, ...patch });
+    say('');
+  };
   async function save() {
-    const { error } = await supabase.from('profiles').upsert({ user_id: uid, genres, authors: authors.trim(), excluded: excluded.trim(), remind_hour: HOURS[hour] });
-    if (error) return notify('Не удалось сохранить', error.message);
-    reloadProfile();
-    notify('Профиль сохранён');
+    const { genres, authors, excluded, alias, social, remind_hour } = p;
+    await mutate('profile', profile, { genres, authors, excluded, alias, social, remind_hour });
+    await reminders(remind_hour);
+    say('Настройки сохранены.');
   }
-
-  // ФТ.23: заглушка тарифа Pro, фиксирует интерес один раз на пользователя
-  async function wantPro() {
-    if (anon) return notify('Создайте аккаунт', 'В демо-режиме заявку оставить нельзя.');
-    const { error } = await supabase.from('pro_interest').upsert({ user_id: uid }, { onConflict: 'user_id', ignoreDuplicates: true });
-    if (error) return notify('Не удалось отправить', error.message);
-    notify('Спасибо!', 'Мы учтём вашу заявку на Pro.');
+  async function download() {
+    const json = JSON.stringify({ profile, books, insights, days, feedback, canon }, null, 2);
+    if (Platform.OS !== 'web') return Share.share({ message: json });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    a.download = 'PageSoul.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
-
   return (
-    <ScrollView style={s.screen} keyboardShouldPersistTaps="handled">
-      <Text style={s.h2}>Профиль читателя</Text>
-      <Text style={s.mut}>Любимые жанры</Text>
-      <Multi items={GENRES} values={genres} onToggle={toggle} />
-      <Text style={s.mut}>Любимые авторы</Text>
-      <TextInput style={s.input} value={authors} onChangeText={setAuthors} placeholder="Через запятую" />
-      <Text style={s.mut}>Исключить темы (слова через запятую, в подборе их не будет)</Text>
-      <TextInput style={s.input} value={excluded} onChangeText={setExcluded} placeholder="Например: война, хоррор" />
-      <Text style={s.mut}>Время напоминания о чтении</Text>
-      <Chips items={['Выкл', '8:00', '12:00', '20:00', '22:00']} value={hour} onChange={setHour} />
-      <Text style={[s.mut, { marginBottom: 12 }]}>Время сохраняется в профиле. Отправка уведомлений появится в релизной сборке.</Text>
-      <Btn t="Сохранить профиль" onPress={save} />
-      <Btn t="Выйти" onPress={() => supabase.auth.signOut()} style={{ backgroundColor: C.mut }} />
-      <Text style={s.h2}>Тариф</Text>
-      <View style={s.card}>
-        <Text style={s.ink}>Free: библиотека, дневник, рекомендации и несколько AI-анализов в день.</Text>
-        <Text style={[s.ink, { marginTop: 8 }]}>Pro (в разработке): безлимитные граф идей и канон, экспорт, расширенные метрики.</Text>
-        <Btn t="Хочу Pro" onPress={wantPro} style={{ marginTop: 12 }} />
-      </View>
-    </ScrollView>
+    <>
+      <Card>
+        <T bold size={20}>
+          Предпочтения
+        </T>
+        <Multi
+          items={GENRES}
+          values={p.genres}
+          onToggle={(i) =>
+            update({ genres: p.genres.includes(i) ? p.genres.filter((g) => g !== i) : [...p.genres, i] })
+          }
+        />
+        {[
+          ['authors', 'Любимые авторы'],
+          ['excluded', 'Исключаемые темы'],
+        ].map(([key, label]) => (
+          <Field
+            key={key}
+            label={label}
+            value={p[key]}
+            placeholder="Через запятую"
+            onChangeText={(v) => update({ [key]: v })}
+          />
+        ))}
+        <T bold size={20}>
+          Настройки
+        </T>
+        <Sub>
+          Напоминание о чтении ·{' '}
+          {Platform.OS === 'web' ? 'В браузере сохраняется только время' : 'Ежедневно на устройстве'}
+        </Sub>
+        <Chips
+          items={['Выкл', '08:00', '12:00', '20:00', '22:00']}
+          value={HOURS.indexOf(p.remind_hour)}
+          onChange={(i) => update({ remind_hour: HOURS[i] })}
+        />
+        {!local && (
+          <>
+            <Field label="Псевдоним" value={p.alias} onChangeText={(alias) => update({ alias })} />
+            <Chips
+              items={['Скрытый профиль', 'Участвую в поиске двойников']}
+              value={Number(p.social)}
+              onChange={(v) => update({ social: !!v })}
+            />
+            <Sub>
+              Участники видят псевдоним и записи, отмеченные для публикации. При повторном участии ранее
+              опубликованные записи снова станут видны.
+            </Sub>
+          </>
+        )}
+        <Btn t="Сохранить профиль" disabled={busy} onPress={() => run(save)} />
+        {!!message && <T>{message}</T>}
+      </Card>
+      <Card>
+        <T bold size={20}>
+          Управление данными
+        </T>
+        <Btn quiet t="Экспорт данных" onPress={() => run(download)} />
+        {!local && !user.is_anonymous && (
+          <Btn
+            quiet
+            t="Хочу Pro"
+            onPress={() =>
+              run(async () => {
+                await unwrap(
+                  db.from('pro_interest').upsert({ user_id: uid }, { ignoreDuplicates: true }),
+                );
+                say('Интерес к Pro зарегистрирован.');
+              })
+            }
+          />
+        )}
+        <Sub>
+          {local
+            ? 'При выходе удалятся локальные данные демо и черновик.'
+            : user.is_anonymous
+              ? 'После выхода доступ к анонимной сессии будет утрачен.'
+              : 'При выходе локальная копия и черновик очищаются.'}
+        </Sub>
+        <Btn quiet t="Выйти" disabled={busy} onPress={() => run(leave)} />
+        {!local && (
+          <>
+            <Field
+              label="Для удаления аккаунта и его данных введите УДАЛИТЬ"
+              value={confirm}
+              onChangeText={type}
+            />
+            <Btn
+              quiet
+              t="Удалить аккаунт"
+              disabled={busy || confirm !== 'УДАЛИТЬ'}
+              onPress={() =>
+                run(async () => {
+                  await unwrap(db.functions.invoke('delete-account', { body: { confirm } }));
+                  await leave();
+                })
+              }
+            />
+          </>
+        )}
+      </Card>
+    </>
   );
 }

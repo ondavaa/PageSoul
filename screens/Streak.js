@@ -1,46 +1,116 @@
-import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
-import { supabase } from '../lib/supabase';
-import { Btn, C, s } from '../ui';
-import { iso } from '../lib/logic';
-
-// ФТ.04: стрик чтения
-export default function Streak({ uid }) {
-  const [days, setDays] = useState(new Set());
-  const load = async () => {
-    const { data } = await supabase.from('reading_days').select('day');
-    setDays(new Set((data ?? []).map((r) => r.day)));
-  };
-  useEffect(() => { load(); }, []);
-
-  // Серия считается назад от сегодня (или от вчера, если сегодня ещё не отмечено)
-  let n = 0;
-  const d = new Date();
-  if (!days.has(iso(d))) d.setDate(d.getDate() - 1);
-  while (days.has(iso(d))) { n++; d.setDate(d.getDate() - 1); }
-  const word = n % 10 === 1 && n % 100 !== 11 ? 'день' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'дня' : 'дней';
-
-  const week = [...Array(7)].map((_, k) => { const x = new Date(); x.setDate(x.getDate() - 6 + k); return x; });
-  async function mark() {
-    await supabase.from('reading_days').upsert({ user_id: uid, day: iso(new Date()) }, { onConflict: 'user_id,day', ignoreDuplicates: true });
-    load();
-  }
-
+import { View } from 'react-native';
+import { useData } from '../lib/store';
+import { iso, GENRES } from '../lib/logic';
+import { series } from '../lib/math';
+import { ago } from '../lib/demo';
+import { Card, Row, Btn, T, C, Sub } from '../ui';
+export default function Streak() {
+  const { books, insights, days, mark, run } = useData();
+  const today = iso(new Date()),
+    { current, best } = series(days, today);
+  const topics = insights.flatMap((n) => n.topics.map((t) => t.name));
+  const month = today.slice(0, 7);
+  const months = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date();
+    d.setDate(1);
+    d.setMonth(d.getMonth() - 5 + i);
+    return iso(d).slice(0, 7);
+  });
   return (
-    <View style={s.screen}>
-      <Text style={s.h2}>Стрик чтения</Text>
-      <View style={[s.card, { alignItems: 'center' }]}>
-        <Text style={{ fontSize: 72, fontWeight: '700', color: C.am }}>{n}</Text>
-        <Text style={s.mut}>{word} подряд</Text>
-        <View style={{ flexDirection: 'row', gap: 6, marginVertical: 14 }}>
-          {week.map((x) => (
-            <View key={iso(x)} style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: days.has(iso(x)) ? C.am : C.chip }}>
-              <Text style={{ color: days.has(iso(x)) ? '#fff' : C.mut }}>{x.getDate()}</Text>
-            </View>
+    <>
+      <Row>
+        {[
+          ['Прочитано', books.filter((b) => b.status === 2).length],
+          ['Инсайтов', insights.length],
+          ['Серия дней', current],
+          ['Рекорд', best],
+        ].map(([label, n]) => (
+          <Card key={label} style={{ flex: 1, minWidth: 145 }}>
+            <Sub>{label}</Sub>
+            <T size={30} mono>
+              {n}
+            </T>
+          </Card>
+        ))}
+      </Row>
+      <Card>
+        <T bold size={20}>
+          Итоги месяца · {month}
+        </T>
+        <T>
+          Дней чтения — {days.filter((d) => d.startsWith(month)).length}. Новых мыслей —{' '}
+          {insights.filter((x) => iso(new Date(x.created_at)).startsWith(month)).length}.
+        </T>
+        <Sub>Последние 28 дней</Sub>
+        <View style={{ maxWidth: 550, gap: 6 }}>
+          {[0, 1, 2, 3].map((i) => (
+            <Row key={i} style={{ gap: 6 }}>
+              {Array.from({ length: 7 }, (_, j) => {
+                const d = ago(27 - i * 7 - j),
+                  active = days.includes(iso(d));
+                return (
+                  <View
+                    key={j}
+                    style={{
+                      flex: 1,
+                      alignItems: 'center',
+                      paddingVertical: 8,
+                      borderRadius: 8,
+                      backgroundColor: active ? C.ac : C.chip,
+                    }}
+                  >
+                    <T size={13} mono color={active ? C.bg : C.ink}>
+                      {d.getDate()}
+                    </T>
+                  </View>
+                );
+              })}
+            </Row>
           ))}
         </View>
-        <Btn t="Отметить сегодня" onPress={mark} style={{ alignSelf: 'stretch' }} />
-      </View>
-    </View>
+        <Btn
+          disabled={days.includes(today)}
+          t={days.includes(today) ? 'Сегодня отмечено' : 'Отметить сегодня'}
+          onPress={() => run(mark)}
+        />
+      </Card>
+      {[
+        ['Дни чтения', months, days.map((d) => d.slice(0, 7))],
+        ['Жанры', GENRES, books.map((b) => GENRES[b.genre])],
+        [
+          'Частые темы',
+          [...new Set(topics)]
+            .sort((a, b) => topics.filter((x) => x === b).length - topics.filter((x) => x === a).length)
+            .slice(0, 8),
+          topics,
+        ],
+      ].map(([title, labels, values]) => (
+        <Card key={title}>
+          <T bold size={19}>
+            {title}
+          </T>
+          {!labels.length && <Sub>Тем пока нет</Sub>}
+          {labels.map((label) => {
+            const count = values.filter((x) => x === label).length;
+            return (
+              <Row key={label}>
+                <Sub style={{ width: 110 }}>{label}</Sub>
+                <View style={{ backgroundColor: C.ln, height: 6, flex: 1, borderRadius: 6 }}>
+                  <View
+                    style={{
+                      width: (100 * count) / (values.length || 1) + '%',
+                      height: 6,
+                      backgroundColor: C.ac,
+                      borderRadius: 6,
+                    }}
+                  />
+                </View>
+                <T mono>{count}</T>
+              </Row>
+            );
+          })}
+        </Card>
+      ))}
+    </>
   );
 }

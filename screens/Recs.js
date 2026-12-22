@@ -1,27 +1,53 @@
-import { ScrollView, Text, View } from 'react-native';
-import { s } from '../ui';
-import { GENRES, recommend } from '../lib/logic';
-
-// ФТ.07 + ФТ.08: рекомендации и книжный двойник
-export default function Recs({ books, profile }) {
-  if (!books.length) {
-    return <View style={s.screen}><Text style={s.mut}>Добавьте хотя бы одну книгу на вкладке «Книги», и появится подбор.</Text></View>;
+import { useState } from 'react';
+import { router } from 'expo-router';
+import { useData } from '../lib/store';
+import { recommend } from '../lib/recommend';
+import { train } from '../lib/ranking';
+import { Btn, Card, Row, T, Sub } from '../ui';
+export default function Recs() {
+  const { books, profile, feedback, insights, mutate, run, busy } = useData();
+  const [now] = useState(Date.now);
+  const list = recommend(books, profile || { genres: [] }, insights, feedback, now);
+  async function vote(book, liked) {
+    const item = { title: book.title, liked, features: book.features };
+    await mutate('feedback', null, item);
+    if (profile) await mutate('profile', profile, { weights: train([...feedback, item]) });
   }
-  const { twin, list } = recommend(books, profile);
   return (
-    <ScrollView style={s.screen}>
-      <Text style={s.h2}>Что читать дальше</Text>
-      <View style={s.card}>
-        <Text style={s.ink}>Ваш книжный двойник: {twin.r.name}</Text>
-        <Text style={s.mut}>Сходство {Math.max(0, Math.round(twin.sim * 100))}% (cosine similarity по жанрам)</Text>
-      </View>
-      {list.map((o) => (
-        <View key={o.title} style={s.card}>
-          <Text style={s.ink}>{o.title}</Text>
-          <Text style={s.mut}>{o.author} · {GENRES[o.genre]}</Text>
-          <Text style={s.mut}>Нравится читателю с похожим вкусом: {o.from}, {o.pct}%</Text>
-        </View>
+    <>
+      <Sub>Книги из редакционной подборки с учётом вашего дневника.</Sub>
+      {!list.length && <T>Подборка закончилась. Проверьте исключения в профиле.</T>}
+      {list.map((b) => (
+        <Card key={b.title}>
+          <T bold size={21}>
+            {b.title}
+          </T>
+          <Sub>{b.author}</Sub>
+          <T>{b.reason}</T>
+          <Row>
+            <Btn
+              small
+              t="В библиотеку"
+              onPress={() =>
+                router.navigate({
+                  pathname: '/library',
+                  params: { title: b.title, author: b.author, genre: b.genre },
+                })
+              }
+            />
+            {[true, false].map((liked) => (
+              <Btn
+                key={String(liked)}
+                small
+                quiet
+                disabled={busy}
+                t={liked ? 'Нравится' : 'Не интересно'}
+                onPress={() => run(() => vote(b, liked))}
+              />
+            ))}
+          </Row>
+        </Card>
       ))}
-    </ScrollView>
+    </>
   );
 }

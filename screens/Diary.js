@@ -1,67 +1,248 @@
-import { useEffect, useState } from 'react';
-import { FlatList, Text, TextInput, View } from 'react-native';
-import { supabase } from '../lib/supabase';
-import { notify } from '../lib/notify';
-import { Btn, Chips, s } from '../ui';
-import { iso } from '../lib/logic';
-
-// ФТ.05 + ФТ.06: запись инсайтов и лента дневника
-export default function Diary({ uid, books }) {
-  const [items, setItems] = useState([]);
-  const [book, setBook] = useState(0);
-  const [text, setText] = useState('');
-  const [filter, setFilter] = useState(0); // 0 = все книги
-  const [busy, setBusy] = useState(false);
-
-  const load = async () => {
-    const { data } = await supabase.from('insights').select('*').order('created_at', { ascending: false });
-    setItems(data ?? []);
-  };
-  useEffect(() => { load(); }, []);
-
-  async function save() {
-    if (!text.trim() || !books[book]) return notify('Выберите книгу и напишите мысль');
-    setBusy(true);
-    // Саммари делает Edge Function через Claude API; если она недоступна, берём начало текста
-    const { data } = await supabase.functions.invoke('summarize', { body: { text } });
-    const summary = data?.summary || text.trim().slice(0, 90);
-    const { error } = await supabase.from('insights').insert({ book_id: books[book].id, body: text.trim(), summary });
-    if (error) notify('Не удалось сохранить', error.message);
-    else {
-      // Запись инсайта засчитывается как день чтения (стрик)
-      await supabase.from('reading_days').upsert({ user_id: uid, day: iso(new Date()) }, { onConflict: 'user_id,day', ignoreDuplicates: true });
-      setText(''); load();
-    }
-    setBusy(false);
+import { useState, useEffect, useRef } from 'react';
+import { View, Pressable } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { randomUUID } from 'expo-crypto';
+import { Plus } from 'lucide-react-native';
+import { Btn, C, Card, Chips, Field, Row, Sheet, T, Sub } from '../ui';
+import { useData } from '../lib/store';
+import storage from '../lib/cache';
+import { canonFor } from './Library';
+import { metrics, norm } from '../lib/math';
+function Editor({ initial, close }) {
+  const { uid, books, profile, mutate, run, busy, error, local, analyze } = useData();
+  const key = 'draft:' + uid;
+  const [form, set] = useState(null),
+    [warning, warn] = useState(''),
+    [confirm, ask] = useState(false);
+  const queue = useRef(Promise.resolve());
+  useEffect(() => {
+    let active = true;
+    storage
+      .getItem(key)
+      .then((raw) => {
+        const draft = raw ? JSON.parse(raw) : null;
+        if (!active) return;
+        if (draft && draft.id === initial?.id) {
+          set(draft);
+          warn('Восстановлен черновик.');
+        } else
+          set(
+            initial
+              ? { ...initial, page: String(initial.page || '') }
+              : {
+                  book_id: books[0]?.id,
+                  body: '',
+                  chapter: '',
+                  page: '',
+                  shared: false,
+                  request_id: randomUUID(),
+                },
+          );
+      })
+      .catch(() => warn('Не удалось открыть хранилище черновиков.'));
+    return () => {
+      active = false;
+    };
+  }, [key, initial, books]);
+  function update(patch) {
+    const data = { ...form, ...patch };
+    set(data);
+    queue.current = queue.current
+      .then(() => storage.setItem(key, JSON.stringify(data)))
+      .catch(() => warn('Черновик не сохранён.'));
   }
-
-  const bookTitle = (id) => books.find((b) => b.id === id)?.title ?? 'Книга удалена';
-  const shown = filter ? items.filter((x) => x.book_id === books[filter - 1]?.id) : items;
-
+  async function discard() {
+    await queue.current;
+    await storage.removeItem(key);
+    close();
+  }
+  async function save() {
+    if (!form.body.trim() || (!form.id && !form.book_id))
+      return warn('Выберите книгу и напишите мысль.');
+    if (form.page && !/^[1-9]\d{0,6}$/.test(form.page))
+      return warn('Введите номер страницы от 1 до 9999999.');
+    const patch = {
+      body: form.body.trim(),
+      page: Number(form.page) || null,
+      chapter: (form.chapter || '').trim(),
+      book_id: form.book_id,
+      shared: !!profile?.social && form.shared,
+    };
+    if (!form.id) patch.request_id = form.request_id;
+    let saved;
+    if (
+      await run(async () => {
+        saved = await mutate('insights', form.id ? form : null, patch);
+      })
+    ) {
+      await discard();
+      if (!local) await run(() => analyze(saved || form));
+    }
+  }
   return (
-    <FlatList
-      style={s.screen}
-      data={shown}
-      keyExtractor={(x) => String(x.id)}
-      ListHeaderComponent={
-        <View>
-          <Text style={s.h2}>Дневник</Text>
-          <View style={s.card}>
-            <Chips items={books.map((b) => b.title)} value={book} onChange={setBook} />
-            <TextInput style={[s.input, { minHeight: 80 }]} multiline placeholder="Ключевая мысль, цитата или итог главы" value={text} onChangeText={setText} />
-            <Btn t={busy ? 'Сохраняю…' : 'Сохранить инсайт'} onPress={busy ? undefined : save} />
-          </View>
-          <Chips items={['Все книги', ...books.map((b) => b.title)]} value={filter} onChange={setFilter} />
-        </View>
-      }
-      renderItem={({ item: x }) => (
-        <View style={s.card}>
-          <Text style={s.mut}>{x.created_at.slice(0, 10)} · {bookTitle(x.book_id)}</Text>
-          <Text style={s.ink}>{x.body}</Text>
-          <Text style={s.mut}>Саммари: {x.summary}</Text>
-        </View>
+    <Sheet title={initial ? 'Редактировать инсайт' : 'Новый инсайт'} close={close}>
+      {form && (
+        <>
+          <Chips
+            items={books.map((b) => b.title)}
+            value={books.findIndex((b) => b.id === form.book_id)}
+            onChange={(i) => update({ book_id: books[i].id })}
+          />
+          {!books.length && (
+            <Btn
+              quiet
+              t="Добавить книгу"
+              onPress={() => {
+                close();
+                router.navigate('/library');
+              }}
+            />
+          )}
+          <Field
+            label="Моя мысль"
+            multiline
+            maxLength={6000}
+            style={{ minHeight: 142, textAlignVertical: 'top' }}
+            value={form.body}
+            onChangeText={(body) => update({ body })}
+            placeholder="Что запомнилось при чтении?"
+          />
+          <Row>
+            {['chapter', 'page'].map((k) => (
+              <View key={k} style={{ flex: 1 }}>
+                <Field
+                  label={k === 'chapter' ? 'Глава' : 'Страница'}
+                  keyboardType={k === 'page' ? 'number-pad' : 'default'}
+                  value={form[k]}
+                  onChangeText={(v) => update({ [k]: v })}
+                />
+              </View>
+            ))}
+          </Row>
+          {profile?.social && (
+            <Chips
+              items={['Только я', 'Видно участникам']}
+              value={Number(form.shared)}
+              onChange={(v) => update({ shared: !!v })}
+            />
+          )}
+          <Sub>Черновик сохраняется на устройстве до отправки или выхода.</Sub>
+          <Btn t="Сохранить инсайт" disabled={busy} onPress={save} />
+          <Btn quiet t="Сбросить черновик" onPress={discard} />
+          {initial &&
+            (confirm ? (
+              <Row>
+                <Btn
+                  t="Да, удалить"
+                  onPress={async () => {
+                    if (await run(() => mutate('insights', initial, null))) await discard();
+                  }}
+                />
+                <Btn quiet t="Отмена" onPress={() => ask(false)} />
+              </Row>
+            ) : (
+              <Btn quiet t="Удалить инсайт" onPress={() => ask(true)} />
+            ))}
+        </>
       )}
-      ListEmptyComponent={<Text style={s.mut}>Записей нет. Сохраните первую мысль по книге.</Text>}
-    />
+      {!!(error || warning) && <T color={C.ac}>{error || warning}</T>}
+    </Sheet>
+  );
+}
+export default function Diary() {
+  const { books, insights, run, analyze, busy, canon, setError } = useData();
+  const params = useLocalSearchParams();
+  const [edit, open] = useState(params.new ? true : null),
+    [q, search] = useState(''),
+    [filter, F] = useState(0);
+  const shown = insights
+    .filter(
+      (x) =>
+        (!filter || x.book_id === books[filter - 1]?.id) &&
+        norm([x.body, x.summary, ...x.topics.map((t) => t.name)].join(' ')).includes(norm(q)),
+    )
+    .sort(
+      (a, b) =>
+        Number(b.id === Number(params.id)) - Number(a.id === Number(params.id)) ||
+        b.created_at.localeCompare(a.created_at),
+    );
+  return (
+    <>
+      <Row>
+        <View style={{ flex: 1, minWidth: 160 }}>
+          <Field placeholder="Поиск по тексту и темам" value={q} onChangeText={search} />
+        </View>
+        <Btn icon={Plus} t="Записать" onPress={() => open(true)} />
+      </Row>
+      <Chips items={['Все книги', ...books.map((b) => b.title)]} value={filter} onChange={F} />
+      {!shown.length && <Sub>Здесь пока нет записей.</Sub>}
+      {shown.map((n) => {
+        const b = books.find((book) => book.id === n.book_id);
+        const { originality } = metrics(n.topics, canonFor(b, canon)?.topics || []);
+        return (
+          <Card key={n.id} style={Number(params.id) === n.id && { borderColor: C.ac }}>
+            <Row>
+              <T bold size={18}>
+                {b?.title || 'Без книги'}
+              </T>
+              <Sub>
+                {[
+                  n.created_at.slice(0, 10),
+                  n.chapter,
+                  n.page && 'стр. ' + n.page,
+                  n.shared && 'Для участников',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Sub>
+            </Row>
+            <T size={17}>{n.body}</T>
+            <Row>
+              {n.topics.map((t) => (
+                <Pressable key={t.name} onPress={() => search(t.name)}>
+                  <T size={13} color={C.ac}>
+                    #{t.name}
+                  </T>
+                </Pressable>
+              ))}
+            </Row>
+            <Sub>
+              {n.summary
+                ? (n.model === 'test'
+                    ? 'Тестовый анализ · '
+                    : n.model
+                      ? 'Саммари · '
+                      : 'Ранее сохранено · ') + n.summary
+                : 'Анализ пока не выполнен.'}
+            </Sub>
+            {originality != null && (
+              <Sub>
+                Оригинальность {originality}% · Доля тем вне версии ИИ. Показатель описывает различие тем
+                и не оценивает качество мысли.
+              </Sub>
+            )}
+            <Row>
+              <Btn quiet small t="Изменить" onPress={() => open(n)} />
+              <Btn
+                quiet
+                small
+                t={n.topics.length ? 'Повторить анализ' : 'Анализировать'}
+                disabled={busy}
+                onPress={() => run(() => analyze(n))}
+              />
+            </Row>
+          </Card>
+        );
+      })}
+      {edit && (
+        <Editor
+          initial={edit === true ? null : edit}
+          close={() => {
+            open(null);
+            setError('');
+          }}
+        />
+      )}
+    </>
   );
 }
