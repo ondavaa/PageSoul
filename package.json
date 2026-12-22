@@ -40,9 +40,11 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
-    "build": "expo export --platform web",
+    "build": "expo export --platform web && node scripts/offline.mjs",
     "e2e": "node tests/browser.mjs",
-    "format": "prettier --write 'lib/**/*.{ts,js}' 'screens/*.js' 'src/**/*.js' 'tests/*.mjs' 'scripts/*.mjs' App.js ui.js"
+    "format": "prettier --write 'lib/**/*.{ts,js}' 'screens/*.js' 'src/**/*.js' 'tests/*.mjs' 'scripts/*.mjs' App.js ui.js",
+    "preview": "node scripts/serve.mjs",
+    "experiment": "node scripts/experiment.mjs"
   },
   "private": true,
   "devDependencies": {

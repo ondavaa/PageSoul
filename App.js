@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { View, Pressable, ScrollView, useWindowDimensions, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -174,13 +174,14 @@ export default function App() {
     Space: require('@expo-google-fonts/space-grotesk/700Bold/SpaceGrotesk_700Bold.ttf'),
     Mono: require('@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf'),
   });
+  const seedingRef = useRef(false);
   const [user, login] = useState(),
     [recovery, recover] = useState(false);
   useEffect(() => {
     let alive = true;
     const sub = db?.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') recover(true);
-      if (event !== 'INITIAL_SESSION') login(session?.user || null);
+      if (event !== 'INITIAL_SESSION' && !seedingRef.current) login(session?.user || null);
     });
     async function start() {
       const local = await storage.getItem('local-session');
@@ -201,7 +202,12 @@ export default function App() {
       ) : user && !recovery ? (
         <Workspace key={user.id} user={user} logout={() => login(null)} />
       ) : (
-        <Auth login={login} recovery={recovery} complete={() => recover(false)} />
+        <Auth
+          seedingRef={seedingRef}
+          login={login}
+          recovery={recovery}
+          complete={() => recover(false)}
+        />
       )}
     </SafeAreaView>
   );

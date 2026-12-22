@@ -21,7 +21,8 @@ function layout(notes, width, height) {
       'link',
       forceLink(links)
         .id((n) => n.id)
-        .strength(.24).distance((l) => 140 - 80 * l.value),
+        .strength(0.24)
+        .distance((l) => 140 - 80 * l.value),
     )
     .force('charge', forceManyBody().strength(-270))
     .force('space', forceCollide(49))
@@ -30,7 +31,7 @@ function layout(notes, width, height) {
     .tick(160);
   for (const [key, limit, pad] of [
     ['x', width, 58],
-    ['y', height-30, 45],
+    ['y', height - 30, 45],
   ]) {
     const min = Math.min(...nodes.map((n) => n[key])),
       max = Math.max(...nodes.map((n) => n[key]));
@@ -44,11 +45,11 @@ export function MapView({ notes, selected, onPick, preview }) {
   const [width, resize] = useState(640),
     height = preview ? 320 : width < 500 ? 370 : 455;
   const [{ x, y, k }, move] = useState({ x: 0, y: 0, k: 1 });
-  const [origin] = useState(()=>({x:0,y:0}));
+  const [origin] = useState(() => ({ x: 0, y: 0 }));
   const pan = PanResponder.create({
     onMoveShouldSetPanResponder: (_, g) => !preview && Math.abs(g.dx) + Math.abs(g.dy) > 5,
     onPanResponderGrant: () => {
-      Object.assign(origin,{x,y});
+      Object.assign(origin, { x, y });
     },
     onPanResponderMove: (_, g) => move({ x: origin.x + g.dx, y: origin.y + g.dy, k }),
   });
@@ -133,7 +134,14 @@ export function MapView({ notes, selected, onPick, preview }) {
             </View>
             {(active || (!selected && i % 3 === 0 && i < 15)) && (
               <T size={12} style={{ position: 'absolute', top: 45, width: 110, textAlign: 'center' }}>
-                {n.topics[i===6?1:0]?.name || 'Без темы'}
+                {n.topics.find(
+                  (t) =>
+                    !nodes
+                      .slice(0, i)
+                      .some((other, j) => j % 3 === 0 && other.topics[0]?.name === t.name),
+                )?.name ||
+                  n.topics[0]?.name ||
+                  'Без темы'}
               </T>
             )}
           </Pressable>
@@ -170,8 +178,11 @@ export default function Graph() {
     [book, B] = useState(0),
     [topic, F] = useState(0),
     [period, P] = useState(0);
-  const [now]=useState(Date.now);
- const themes = useMemo(()=>[...new Set(insights.flatMap((n) => n.topics.map((t) => t.name)))].sort(),[insights]);
+  const [now] = useState(Date.now);
+  const themes = useMemo(
+    () => [...new Set(insights.flatMap((n) => n.topics.map((t) => t.name)))].sort(),
+    [insights],
+  );
   const notes = useMemo(
     () =>
       insights.filter(
@@ -180,7 +191,7 @@ export default function Graph() {
           (!topic || n.topics.some((t) => t.name === themes[topic - 1])) &&
           (!period || now - Date.parse(n.created_at) < [0, 7, 30][period] * 86400000),
       ),
-    [insights, book, books, topic, themes, period,now],
+    [insights, book, books, topic, themes, period, now],
   );
   const links = edges(notes),
     current = notes.find((n) => n.id === id),

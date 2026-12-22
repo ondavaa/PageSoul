@@ -25,6 +25,14 @@ test('БД · чистые миграции, изоляция, согласие,
     "select seed_demo();select seed_demo();insert into profiles(social) values(true);update insights set shared=true;insert into insights(body) values('Только я')",
   );
   await count('books', 5);
+  const ref = randomUUID();
+  const send = (day) => db.query("select save_note($1,1,'Повтор','',null,false,$2) as id", [ref, day]);
+  const first = await send('2026-01-03');
+  const again = await send('2026-01-04');
+  assert.equal(first.rows[0].id, again.rows[0].id);
+  await count("reading_days where day in ('2026-01-03','2026-01-04')", 1);
+  await db.query('delete from insights where request_id=$1', [ref]);
+
   await count('idea_graph', 2);
   await assert.rejects(
     db.exec("insert into books(title,author) values(' Дюна ','Ф. Герберт')"),

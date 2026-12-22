@@ -49,7 +49,8 @@ export function Cover({ book, width = 88 }) {
   );
 }
 export const canonFor = (book, canon) =>
-  book?.title && canon.find((c) => norm(c.title) === norm(book.title) && norm(c.author) === norm(book.author));
+  book?.title &&
+  canon.find((c) => norm(c.title) === norm(book.title) && norm(c.author) === norm(book.author));
 function Editor({ initial, close }) {
   const { books, insights, canon, mutate, analyze, busy, run, error, local } = useData();
   const [form, set] = useState({

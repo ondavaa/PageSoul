@@ -4,19 +4,8 @@ import { useData, unwrap } from '../lib/store';
 import { supabase as db } from '../lib/supabase';
 import { GENRES } from '../lib/logic';
 import { Btn, Card, Field, Multi, Chips, T, Sub } from '../ui';
+import { reminders } from '../lib/reminders';
 const HOURS = [null, 8, 12, 20, 22];
-async function reminders(hour) {
-  if (Platform.OS === 'web') return;
-  const api = await import('expo-notifications');
-  if (hour !== null && !(await api.requestPermissionsAsync()).granted)
-    throw { userMessage: 'Разрешите уведомления в настройках устройства.' };
-  await api.cancelAllScheduledNotificationsAsync();
-  if (hour !== null)
-    await api.scheduleNotificationAsync({
-      content: { title: 'PageSoul', body: 'Время прочитать несколько страниц и записать мысль.' },
-      trigger: { type: api.SchedulableTriggerInputTypes.DAILY, hour, minute: 0 },
-    });
-}
 export default function Profile() {
   const { uid, user, local, profile, books, insights, days, feedback, canon, mutate, leave, busy, run } =
     useData();

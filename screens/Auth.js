@@ -7,7 +7,7 @@ import { unwrap } from '../lib/store';
 import { demo } from '../lib/demo';
 import { MapView } from './Graph';
 import storage from '../lib/cache';
-export default function Auth({ login, recovery, complete }) {
+export default function Auth({ login, recovery, complete, seedingRef }) {
   const [mode, change] = useState(recovery ? 'Новый пароль' : 'Вход'),
     [email, setEmail] = useState(''),
     [password, setPassword] = useState(''),
@@ -25,8 +25,17 @@ export default function Auth({ login, recovery, complete }) {
         return;
       }
       if (action === 'demo') {
-        await unwrap(db.auth.signInAnonymously());
-        await unwrap(db.rpc('seed_demo'));
+        seedingRef.current = true;
+        try {
+          const auth = await unwrap(db.auth.signInAnonymously());
+          await unwrap(db.rpc('seed_demo'));
+          login(auth.user);
+        } catch (error) {
+          await db.auth.signOut({ scope: 'local' });
+          throw error;
+        } finally {
+          seedingRef.current = false;
+        }
         return;
       }
       const creds = { email: email.trim(), password };
