@@ -1,0 +1,31 @@
+digraph ER {
+  rankdir=LR; bgcolor="white"; nodesep=0.6; ranksep=1.1;
+  node [shape=plain fontname="DejaVu Sans" fontsize=11];
+  edge [fontname="DejaVu Sans" fontsize=10 color="#4b3fd6" fontcolor="#1b2540" arrowhead=crow arrowtail=tee dir=both];
+
+  users [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="5" color="#6a7490">
+    <tr><td bgcolor="#6a7490"><font color="white"><b>auth.users</b> (Supabase Auth)</font></td></tr>
+    <tr><td align="left">PK id : uuid<br align="left"/>email : text<br align="left"/></td></tr></table>>];
+
+  profiles [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="5" color="#4b3fd6">
+    <tr><td bgcolor="#4b3fd6"><font color="white"><b>profiles</b> (ФТ.02, ФТ.10)</font></td></tr>
+    <tr><td align="left">PK, FK user_id : uuid<br align="left"/>genres : smallint[]<br align="left"/>authors : text<br align="left"/>excluded : text<br align="left"/>remind_hour : smallint<br align="left"/></td></tr></table>>];
+
+  books [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="5" color="#4b3fd6">
+    <tr><td bgcolor="#4b3fd6"><font color="white"><b>books</b> (ФТ.03, ФТ.09)</font></td></tr>
+    <tr><td align="left">PK id : bigint<br align="left"/>FK user_id : uuid<br align="left"/>title : text<br align="left"/>author : text<br align="left"/>genre : smallint (0..4)<br align="left"/>status : smallint (0..2)<br align="left"/>rating : smallint (0..5)<br align="left"/>anti_review : text<br align="left"/>created_at : timestamptz<br align="left"/></td></tr></table>>];
+
+  insights [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="5" color="#4b3fd6">
+    <tr><td bgcolor="#4b3fd6"><font color="white"><b>insights</b> (ФТ.05, ФТ.06)</font></td></tr>
+    <tr><td align="left">PK id : bigint<br align="left"/>FK user_id : uuid<br align="left"/>FK book_id : bigint<br align="left"/>body : text<br align="left"/>summary : text<br align="left"/>created_at : timestamptz<br align="left"/></td></tr></table>>];
+
+  days [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="5" color="#e8a317">
+    <tr><td bgcolor="#e8a317"><font color="white"><b>reading_days</b> (ФТ.04)</font></td></tr>
+    <tr><td align="left">PK, FK user_id : uuid<br align="left"/>PK day : date<br align="left"/></td></tr></table>>];
+
+  users -> profiles [label="1 : 1" arrowhead=tee];
+  users -> books [label="1 : N"];
+  users -> insights [label="1 : N"];
+  users -> days [label="1 : N"];
+  books -> insights [label="1 : N"];
+}
