@@ -12,3 +12,4 @@
 - 2 · DONE · Локальные миграции, RLS и проверка квот в PGlite. Исходный черновик BLOCKED.
 - 3–4, 7–8, 10–12 · IN_PROGRESS · Веб-демо прошло E2E, шесть размеров, экспорт iOS и Android. Сверка с design и реальные устройства BLOCKED.
 - 5–6 · IN_PROGRESS · Deno check, валидатор и SQL прошли. Живой Claude и шлюз Supabase BLOCKED.
+- 9, 13 · IN_PROGRESS · Эксперимент Goodbooks выполнен, 7 тестов и локальный E2E прошли. Расширить офлайн и серверные сценарии.
