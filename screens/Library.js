@@ -106,7 +106,7 @@ function Editor({ initial, close }) {
   async function save() {
     const { title, author, genre, status, rating, anti_review, cover, work_id } = form;
     if (!title.trim()) return warn('Введите название книги');
-    if (!/^\d{1,3}$/.test(String(form.progress)) || Number(form.progress) > 100)
+    if (status === 1 && (!/^\d{1,3}$/.test(String(form.progress)) || Number(form.progress) > 100))
       return warn('Укажите прогресс от 0 до 100');
     if (
       books.some(
@@ -178,7 +178,14 @@ function Editor({ initial, close }) {
       ))}
       <Sub>Жанр</Sub>
       <Chips items={GENRES} value={form.genre} onChange={(genre) => update({ genre })} />
-      <Chips items={STATUS} value={form.status} onChange={(status) => update({ status })} />
+      <Chips
+        items={STATUS}
+        value={form.status}
+        onChange={(status) => {
+          warn('');
+          update({ status });
+        }}
+      />
       {form.status === 1 && (
         <Field
           label="Прочитано, %"
