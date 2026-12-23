@@ -1,10 +1,13 @@
 # Материалы PageSoul
 
+[Что показать по каждому этапу](02-SPEC.md)
+
 |Раздел|Документ|Исходник|
 |---|---|---|
 |01|[Исходное состояние](INITIAL_STATE.md)|[Аудит](AUDIT.md)|
 |02|[Техническое задание](02-ТЗ.pdf)|[Редактируемое ТЗ](02-ТЗ.docx)|
 |03|[Варианты использования](diagrams/03-use.svg)|[Mermaid](diagrams/03-use.mmd)|
+|04а|[Классы предметной области](diagrams/04-domain.svg)|[Mermaid](diagrams/04-domain.mmd)|
 |04|[Компоненты](diagrams/04-components.svg)|[Mermaid](diagrams/04-components.mmd)|
 |05|[Сохранение](diagrams/05-save.svg) и [публикация](diagrams/05-social.svg)|[Запись](diagrams/05-save.mmd) и [социальный сценарий](diagrams/05-social.mmd)|
 |06|[Развёртывание](diagrams/06-deploy.svg)|[Mermaid](diagrams/06-deploy.mmd)|

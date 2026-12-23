@@ -1,0 +1,36 @@
+classDiagram
+direction LR
+class Reader {
+  UUID id
+}
+class Profile {
+  boolean social
+  string authors
+}
+class Book {
+  bigint id
+  string title
+  string author
+  int progress
+  int status
+}
+class Insight {
+  bigint id
+  string body
+  int page
+  boolean shared
+}
+class Theme {
+  string name
+}
+class Canon {
+  string title
+  string author
+  string model
+}
+Reader "1" -- "0..1" Profile : настройки
+Reader "1" -- "0..*" Book : владеет
+Reader "1" -- "0..*" Insight : пишет
+Book "0..1" -- "0..*" Insight : контекст
+Insight "0..*" -- "0..*" Theme : темы мысли
+Canon "0..*" -- "0..*" Theme : темы трактовки
