@@ -87,3 +87,19 @@ test('Серия · високосный день, повторы, неверн�
   assert.deepEqual(series(dates, '2024-03-01'), { current: 3, best: 3 });
   assert.deepEqual(series([...dates, '2024-03-06'], '2024-03-06'), { current: 1, best: 4 });
 });
+test('Локальный анализ · осмысленные темы и краткая цитата без сетевого запроса', async () => {
+  const { extract } = await import('../lib/analysis.js');
+  const result = extract('Дождь. Память и свобода меняют выбор героя.');
+  assert.equal(result.summary, 'Память и свобода меняют выбор героя.');
+  assert.deepEqual(
+    result.topics.map((t) => t.name),
+    ['память', 'свобода', 'выбор'],
+  );
+  assert.equal(extract('Тишина').topics[0].name, 'тишина');
+  assert.deepEqual(extract('!').topics, []);
+  assert.equal(extract('день '.repeat(40)).summary.split(' ').length, 25);
+});
+test('Каталог · идентификатор работы Open Library', async () => {
+  const { workDetails } = await import('../lib/catalog.js');
+  await assert.rejects(workDetails('https://example.org'), /work/);
+});

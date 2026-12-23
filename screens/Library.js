@@ -5,6 +5,7 @@ import { Plus } from 'lucide-react-native';
 import { Btn, C, Card, Chips, Field, Row, Sheet, T, Sub } from '../ui';
 import { GENRES, STATUS, guessGenre } from '../lib/logic';
 import { useData, unwrap } from '../lib/store';
+import { workDetails } from '../lib/catalog';
 import { supabase } from '../lib/supabase';
 import { metrics, norm } from '../lib/math';
 export function Cover({ book, width = 88 }) {
@@ -52,7 +53,8 @@ export const canonFor = (book, canon) =>
   book?.title &&
   canon.find((c) => norm(c.title) === norm(book.title) && norm(c.author) === norm(book.author));
 function Editor({ initial, close }) {
-  const { books, insights, canon, mutate, analyze, busy, run, error, local } = useData();
+  const { books, insights, canon, mutate, analyze, busy, run, error, local, basic } = useData();
+  const [detail, details] = useState(null);
   const [form, set] = useState({
     title: '',
     author: '',
@@ -167,6 +169,42 @@ function Editor({ initial, close }) {
           ))}
         </>
       )}
+      {!!form.work_id && (
+        <Card>
+          <T bold>Open Library</T>
+          {detail?.key === form.work_id && detail.info ? (
+            <>
+              {!!detail.info.year && <Sub>{detail.info.year}</Sub>}
+              {!!detail.info.description && <T>{detail.info.description}</T>}
+              {!!detail.info.subjects.length && <Sub>{detail.info.subjects.join(' · ')}</Sub>}
+              {!detail.info.description && !detail.info.subjects.length && !detail.info.year && (
+                <Sub>В каталоге пока нет описания.</Sub>
+              )}
+            </>
+          ) : (
+            <>
+              <Btn
+                quiet
+                small
+                disabled={detail?.loading}
+                t={detail?.loading ? 'Загрузка…' : 'Сведения о книге'}
+                onPress={async () => {
+                  const key = form.work_id;
+                  details({ key, loading: true });
+                  try {
+                    details({ key, info: await workDetails(key) });
+                  } catch {
+                    details({ key, failed: true });
+                  }
+                }}
+              />
+              {detail?.key === form.work_id && detail.failed && (
+                <Sub>Описание недоступно. Книгу можно сохранить.</Sub>
+              )}
+            </>
+          )}
+        </Card>
+      )}
       {['title', 'author'].map((k) => (
         <Field
           key={k}
@@ -214,7 +252,7 @@ function Editor({ initial, close }) {
       <Btn t="Сохранить книгу" disabled={busy} onPress={save} />
       {!!initial.id && (
         <>
-          {match ? (
+          {basic ? null : match ? (
             <Card>
               <T bold>Версия ИИ {match.model === 'test' ? '· Тестовый режим' : ''}</T>
               <T>{match.summary}</T>

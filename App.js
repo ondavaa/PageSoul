@@ -75,7 +75,7 @@ function Workspace({ user, logout }) {
     );
   });
   const badge = local
-    ? 'Демо · Тестовый анализ'
+    ? 'Демо · На устройстве'
     : user.is_anonymous
       ? 'Демо · Supabase'
       : profile?.alias || 'Читатель';

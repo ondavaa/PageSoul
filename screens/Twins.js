@@ -5,7 +5,7 @@ import { useData, unwrap } from '../lib/store';
 import { Btn, Card, T, Sub } from '../ui';
 import { cos } from '../lib/logic';
 export default function Twins() {
-  const { profile, local, insights, run } = useData();
+  const { profile, local, basic, insights, run } = useData();
   const [rows, set] = useState(null),
     [message, say] = useState('');
   useEffect(() => {
@@ -14,6 +14,12 @@ export default function Twins() {
         .then(set)
         .catch(() => say('Не удалось получить публикации.'));
   }, [local, profile?.social]);
+  if (basic)
+    return (
+      <Card>
+        <T>Публикации в этой версии отключены. Записи доступны только в вашем дневнике.</T>
+      </Card>
+    );
   if (local || !profile?.social)
     return (
       <Card>

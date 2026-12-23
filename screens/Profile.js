@@ -7,8 +7,22 @@ import { Btn, Card, Field, Multi, Chips, T, Sub } from '../ui';
 import { reminders } from '../lib/reminders';
 const HOURS = [null, 8, 12, 20, 22];
 export default function Profile() {
-  const { uid, user, local, profile, books, insights, days, feedback, canon, mutate, leave, busy, run } =
-    useData();
+  const {
+    uid,
+    user,
+    local,
+    basic,
+    profile,
+    books,
+    insights,
+    days,
+    feedback,
+    canon,
+    mutate,
+    leave,
+    busy,
+    run,
+  } = useData();
   const [p, set] = useState({
       genres: [],
       authors: '',
@@ -76,7 +90,7 @@ export default function Profile() {
           value={HOURS.indexOf(p.remind_hour)}
           onChange={(i) => update({ remind_hour: HOURS[i] })}
         />
-        {!local && (
+        {!local && !basic && (
           <>
             <Field label="Псевдоним" value={p.alias} onChangeText={(alias) => update({ alias })} />
             <Chips
@@ -94,6 +108,12 @@ export default function Profile() {
         {!!message && <T>{message}</T>}
       </Card>
       <Card>
+        {basic && (
+          <Sub>
+            Книги, тексты записей, настройки и дни чтения хранятся в Supabase. Процент чтения, страницы,
+            главы, связи с каталогом и оценки рекомендаций остаются в этом браузере до выхода.
+          </Sub>
+        )}
         <T bold size={20}>
           Управление данными
         </T>
@@ -120,7 +140,7 @@ export default function Profile() {
               : 'При выходе локальная копия и черновик очищаются.'}
         </Sub>
         <Btn quiet t="Выйти" disabled={busy} onPress={() => run(leave)} />
-        {!local && (
+        {!local && !basic && (
           <>
             <Field
               label="Для удаления аккаунта и его данных введите УДАЛИТЬ"

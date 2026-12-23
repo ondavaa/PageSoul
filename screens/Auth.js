@@ -13,6 +13,10 @@ export default function Auth({ login, recovery, complete, seedingRef }) {
     [password, setPassword] = useState(''),
     [busy, wait] = useState(false),
     [message, say] = useState('');
+  const redirectTo =
+    Platform.OS === 'web'
+      ? new URL(process.env.EXPO_PUBLIC_SITE_PATH || '/', window.location.origin).href
+      : undefined;
   const wide = useWindowDimensions().width > 910;
   async function submit(action) {
     if (busy) return;
@@ -41,13 +45,15 @@ export default function Auth({ login, recovery, complete, seedingRef }) {
       const creds = { email: email.trim(), password };
       if (mode === 'Вход') await unwrap(db.auth.signInWithPassword(creds));
       if (mode === 'Регистрация') {
-        const result = await unwrap(db.auth.signUp(creds));
+        const result = await unwrap(
+          db.auth.signUp({ ...creds, options: { emailRedirectTo: redirectTo } }),
+        );
         if (!result.session) say('Подтвердите адрес по ссылке из письма.');
       }
       if (mode === 'Восстановление') {
         await unwrap(
           db.auth.resetPasswordForEmail(creds.email, {
-            redirectTo: Platform.OS === 'web' ? window.location.origin : undefined,
+            redirectTo,
           }),
         );
         say('Проверьте почту и откройте ссылку из письма.');
@@ -56,8 +62,14 @@ export default function Auth({ login, recovery, complete, seedingRef }) {
         await unwrap(db.auth.updateUser({ password }));
         complete();
       }
-    } catch {
-      say('Не удалось выполнить запрос. Проверьте адрес, пароль и подключение.');
+    } catch (e) {
+      say(
+        e.status === 429
+          ? 'Слишком много попыток. Попробуйте позже или откройте локальное демо.'
+          : e.code === 'email_not_confirmed'
+            ? 'Подтвердите адрес по ссылке из письма.'
+            : 'Не удалось выполнить запрос. Проверьте адрес, пароль и подключение.',
+      );
     } finally {
       wait(false);
     }
@@ -147,7 +159,9 @@ export default function Auth({ login, recovery, complete, seedingRef }) {
                       />
                     ))}
                   <Btn quiet t="Демо в Supabase" disabled={busy} onPress={() => submit('demo')} />
-                  <Sub>Анонимная сессия сохраняет данные в базе.</Sub>
+                  <Sub>
+                    Книги и записи сохраняются в Supabase. После выхода гостевой доступ теряется.
+                  </Sub>
                 </>
               )}
             </>
@@ -156,7 +170,8 @@ export default function Auth({ login, recovery, complete, seedingRef }) {
             <>
               <Btn t="Открыть демо" icon={ArrowRight} disabled={busy} onPress={() => submit('local')} />
               <Sub>
-                Учебная библиотека на этом устройстве. Анализ тестовый. При выходе данные демо очищаются.
+                Учебная библиотека на этом устройстве. Темы выделяются на устройстве. При выходе данные
+                демо очищаются.
               </Sub>
             </>
           )}

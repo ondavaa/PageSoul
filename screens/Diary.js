@@ -9,7 +9,7 @@ import { loadDraft, writeDraft } from '../lib/drafts';
 import { canonFor } from './Library';
 import { metrics, norm } from '../lib/math';
 function Editor({ initial, close }) {
-  const { uid, books, profile, mutate, run, busy, error, local, analyze } = useData();
+  const { uid, books, profile, mutate, run, busy, error, local, basic, analyze } = useData();
   const id = initial?.id;
   const [form, set] = useState(null),
     [warning, warn] = useState(''),
@@ -71,7 +71,7 @@ function Editor({ initial, close }) {
       })
     ) {
       await discard();
-      if (!local) await run(() => analyze(saved || form));
+      if (!local && !basic) await run(() => analyze(saved || form));
     }
   }
   return (
@@ -203,11 +203,13 @@ export default function Diary() {
             </Row>
             <Sub>
               {n.summary
-                ? (n.model === 'test'
-                    ? 'Тестовый анализ · '
-                    : n.model
-                      ? 'Саммари · '
-                      : 'Ранее сохранено · ') + n.summary
+                ? (n.model === 'extractive'
+                    ? 'Ключевая фраза · '
+                    : n.model === 'test'
+                      ? 'Тестовый анализ · '
+                      : n.model
+                        ? 'Саммари · '
+                        : 'Ранее сохранено · ') + n.summary
                 : 'Анализ пока не выполнен.'}
             </Sub>
             {originality != null && (
