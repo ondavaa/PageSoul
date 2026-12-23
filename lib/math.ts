@@ -37,8 +37,18 @@ export function edges(notes: Note[]) {
   }
   return result;
 }
+export function readingDates(days: string[], today: string) {
+  return [...new Set(days)]
+    .filter((x) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(x) || x > today) return false;
+      const time = Date.parse(x);
+      return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === x;
+    })
+    .sort();
+}
+
 export function series(days: string[], today: string) {
-  const dates = [...new Set(days)].filter((x) => x <= today).sort();
+  const dates = readingDates(days, today);
   let best = 0,
     current = 0,
     last = -Infinity;

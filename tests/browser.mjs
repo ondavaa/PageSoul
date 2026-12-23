@@ -131,6 +131,8 @@ try {
   await click('Нравится');
   await click('Статистика');
   await see('Последние 28 дней');
+  await see('7 дней подряд');
+  assert.ok(await btn('Сегодня отмечено').isDisabled());
   await click('Двойники');
   await see('Для поиска других читателей войдите в Supabase.');
   await click('Профиль');
@@ -162,6 +164,30 @@ try {
   await click('Профиль');
   await see('Сохранить профиль');
   assert.equal(await field('Любимые авторы').inputValue(), '');
+  await click('Меню');
+  await click('Статистика');
+  await see('6 дней подряд');
+  await click('Отметить сегодня');
+  await see('7 дней подряд');
+  assert.ok(await btn('Сегодня отмечено').isDisabled());
+  await p.reload();
+  await see('7 дней подряд');
+  for (const width of [375, 390, 430]) {
+    await p.setViewportSize({ width, height: 844 });
+    await p.waitForTimeout(150);
+    const cells = p.locator('[aria-label$=" — чтение"],[aria-label$=" — без отметки"]');
+    assert.equal(await cells.count(), 28);
+    assert.ok(
+      await cells.evaluateAll((items) =>
+        items.every((el) => el.getBoundingClientRect().right <= innerWidth - 15),
+      ),
+    );
+  }
+  await p.screenshot({ path: 'artifacts/streak-mobile.png' });
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await see('Дневник');
+  await p.screenshot({ path: 'artifacts/streak.png' });
   assert.deepEqual(errors, []);
   console.log('E2E · успешно');
 } catch (e) {
