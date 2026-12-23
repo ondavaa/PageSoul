@@ -1,0 +1,28 @@
+import {PGlite} from '@electric-sql/pglite';
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {randomUUID} from 'node:crypto';
+test('Исходная схема · перенос без потерь, изоляция черновиков и оценок',async t=>{
+const db=new PGlite(); t.after(()=>db.close());
+const a=randomUUID(),b=randomUUID();
+await db.exec(`create role authenticated; create role anon; create schema auth;
+grant usage on schema auth to authenticated;
+create table auth.users(id uuid primary key);
+create function auth.uid() returns uuid language sql as $$select current_setting('app.uid')::uuid$$;
+insert into auth.users values('${a}'),('${b}');set app.uid='${a}';`);
+await db.exec(await readFile('supabase/migrations/001_baseline.sql','utf8'));
+await db.exec("alter table books add column cover text;select seed_demo();");
+const sql=await readFile('supabase/upgrades/original-cloud.sql','utf8');
+await db.exec(sql);await db.exec(sql);
+assert.equal((await db.query('select * from books')).rows.length,5);
+await db.exec("update books set progress=78,work_id='/works/OL109524W' where id=1;update insights set page=7,chapter='II',topics='[]',model='extractive',request_id=gen_random_uuid();");
+await assert.rejects(db.exec('update books set progress=101'));
+await db.exec(`set role authenticated;insert into reader_votes(title,liked,features) values('Тест',true,'{1,2}');
+insert into reader_drafts(slot,content) values('new','{"body":"текст"}');`);
+for(const table of ['reader_votes','reader_drafts'])assert.equal((await db.query('select * from '+table)).rows.length,1);
+await db.exec(`set app.uid='${b}'`);
+for(const table of ['reader_votes','reader_drafts'])assert.equal((await db.query('delete from '+table+' returning *')).rows.length,0);
+await assert.rejects(db.exec(`insert into reader_drafts(user_id,slot,content) values('${a}','1','{}')`),/row-level/);
+await db.exec('reset role;set role anon');await assert.rejects(db.exec('select * from reader_drafts'),/permission/);
+});

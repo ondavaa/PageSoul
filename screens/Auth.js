@@ -11,6 +11,7 @@ export default function Auth({ login, recovery, complete, seedingRef }) {
   const [mode, change] = useState(recovery ? 'Новый пароль' : 'Вход'),
     [email, setEmail] = useState(''),
     [password, setPassword] = useState(''),
+    [passwordAgain, setPasswordAgain] = useState(''),
     [busy, wait] = useState(false),
     [message, say] = useState('');
   const redirectTo =
@@ -43,6 +44,9 @@ export default function Auth({ login, recovery, complete, seedingRef }) {
         return;
       }
       const creds = { email: email.trim(), password };
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(creds.email)) throw { code: 'invalid_email' };
+      if (mode === 'Регистрация' && password.length < 8) throw { code: 'short_password' };
+      if (mode === 'Регистрация' && password !== passwordAgain) throw { code: 'password_mismatch' };
       if (mode === 'Вход') await unwrap(db.auth.signInWithPassword(creds));
       if (mode === 'Регистрация') {
         const result = await unwrap(
@@ -66,9 +70,15 @@ export default function Auth({ login, recovery, complete, seedingRef }) {
       say(
         e.status === 429
           ? 'Слишком много попыток. Попробуйте позже или откройте локальное демо.'
-          : e.code === 'email_not_confirmed'
-            ? 'Подтвердите адрес по ссылке из письма.'
-            : 'Не удалось выполнить запрос. Проверьте адрес, пароль и подключение.',
+          : e.code === 'invalid_email'
+            ? 'Введите корректный адрес электронной почты.'
+            : e.code === 'short_password'
+              ? 'Пароль должен содержать минимум 8 символов.'
+              : e.code === 'password_mismatch'
+                ? 'Пароли не совпадают.'
+                : e.code === 'email_not_confirmed'
+                  ? 'Подтвердите адрес по ссылке из письма.'
+                  : 'Не удалось выполнить запрос. Проверьте адрес, пароль и подключение.',
       );
     } finally {
       wait(false);
@@ -115,6 +125,14 @@ export default function Auth({ login, recovery, complete, seedingRef }) {
               )}
               {mode !== 'Восстановление' && (
                 <Field label="Пароль" secureTextEntry value={password} onChangeText={setPassword} />
+              )}
+              {mode === 'Регистрация' && (
+                <Field
+                  label="Повторите пароль"
+                  secureTextEntry
+                  value={passwordAgain}
+                  onChangeText={setPasswordAgain}
+                />
               )}
               <Btn
                 t={
