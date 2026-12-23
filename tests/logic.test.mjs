@@ -48,3 +48,28 @@ test('ИИ · валидация, тестовый режим и отсутст�
   assert.throws(() => validate({ summary: 'слово '.repeat(26), topics: t('а', 'б') }));
   await assert.rejects(anthropic('').run('текст', false), /key/);
 });
+test('Антиотзыв · исключение медленного повествования по ЛР №3', () => {
+  const profile = { genres: [0], authors: 'Лем' };
+  const books = [
+    {
+      title: 'Проверка',
+      genre: 1,
+      status: 2,
+      anti_review: 'не подходит любителям медленного повествования',
+    },
+  ];
+  const list = recommend(books, profile, [], [], 0);
+  assert.ok(list.length);
+  assert.ok(
+    !list.some((x) =>
+      [
+        'Дюна',
+        'Солярис',
+        'Имя розы',
+        'Преступление и наказание',
+        'Властелин колец',
+        'Имя ветра',
+      ].includes(x.title),
+    ),
+  );
+});
